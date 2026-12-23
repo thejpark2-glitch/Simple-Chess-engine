@@ -1,8 +1,8 @@
 from dataclasses import dataclass
 import chess
 
-MATE_SCORE = 1000000
-INF = 1000000
+MATE_SCORE = 1_000_000
+INF = 1_000_000
 MAX_PLY = 128
 
 PIECE_VALUES = {
@@ -25,3 +25,50 @@ class SearchStats:
     nodes: int = 0
     q_nodes: int = 0
     cutoffs: int = 0
+
+def static_eval(board: chess.Board) -> int:
+    '''
+    Static evaluation in material from the player's perspective.
+    '''
+    if board.is_checkmate():
+        return -MATE_SCORE
+    if board.is_stalemate() or board.is_insufficient_material() or board.can_claim_draw():
+        return 0
+
+    score = 0
+    for piece_type, value in PIECE_VALUES.items():
+        if piece_type == chess.KING:
+            continue
+        score += value * len(board.pieces(piece_type, chess.WHITE))
+        score -= value * len(board.pieces(piece_type, chess.BLACK))
+
+    return score if board.turn == chess.WHITE else -score
+
+
+def _victim_value(board: chess.Board, move: chess.Move) -> int:
+    '''
+    Finds the value of the piece taken in a move, 0 if there was no capture.
+    '''
+    if board.is_en_passant(move):
+        return PIECE_VALUES[chess.PAWN]
+    captured = board.piece_at(move.to_square)
+    return PIECE_VALUES[captured.piece_type] if captured is not None else 0
+
+
+def _move_priority(board: chess.Board, move: chess.Move) -> int:
+    '''
+    MVV-LVA + promotion based ordering for better alpha-beta pruning.
+    '''
+    priority = 0
+    if move.promotion is not None:
+        priority += 10_000 + PIECE_VALUES.get(move.promotion, 0)
+    if board.is_capture(move):
+        victim = _victim_value(board, move)
+        attacker_piece = board.piece_at(move.from_square)
+        attacker = PIECE_VALUES[attacker_piece.piece_type] if attacker_piece else 0
+        priority += 5_000 + (victim * 10 - attacker)
+    return priority
+
+
+def order_moves(board: chess.Board, moves: list[chess.Move]) -> list[chess.Move]:
+    return sorted(moves, key=lambda m: _move_priority(board, m), reverse=True)
