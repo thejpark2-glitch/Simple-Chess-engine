@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 import chess
+import gamestate as gs
 
 MATE_SCORE = 1_000_000
 INF = 1_000_000
@@ -72,3 +73,66 @@ def _move_priority(board: chess.Board, move: chess.Move) -> int:
 
 def order_moves(board: chess.Board, moves: list[chess.Move]) -> list[chess.Move]:
     return sorted(moves, key=lambda m: _move_priority(board, m), reverse=True)
+
+def quiescence(
+    state: gs.GameState,
+    alpha: int,
+    beta: int,
+    stats: SearchStats,
+    ply: int = 0,
+) -> int:
+    '''
+    Searches tactical moves until tactical dust settles.
+    '''
+    board = state.board
+    stats.q_nodes += 1
+
+    if board.is_checkmate():
+        return -MATE_SCORE + ply
+    if board.is_stalemate() or board.is_insufficient_material() or board.is_repetition(2):
+        return 0
+
+    in_check = board.is_check()
+
+    # Stand-pat is only valid when not in check (otherwise you must resolve the check).
+    if not in_check:
+        stand_pat = static_eval(board)
+        if stand_pat >= beta:
+            return beta
+        if stand_pat > alpha:
+            alpha = stand_pat
+
+    if ply >= MAX_PLY:
+        return static_eval(board)
+
+    if in_check:
+        candidates = list(board.legal_moves)
+        if not candidates:
+            return -MATE_SCORE + ply
+    else:
+        candidates = [
+            m for m in board.legal_moves
+            if board.is_capture(m) or m.promotion is not None
+        ]
+
+    for move in order_moves(board, candidates):
+        # Delta pruning on non-check captures: skip if even capturing a peice
+        # can't lift stand_pat near (within 200) alpha.
+        if not in_check and move.promotion is None:
+            victim = _victim_value(board, move)
+            if stand_pat + victim + 200 < alpha:
+                continue
+
+        board.push(move)
+        try:
+            score = -quiescence(state, -beta, -alpha, stats, ply + 1)
+        finally:
+            board.pop()
+
+        if score >= beta:
+            stats.cutoffs += 1
+            return beta
+        if score > alpha:
+            alpha = score
+
+    return alpha
