@@ -59,16 +59,13 @@ def test_finds_mate_in_1():
 
 
 def test_finds_mate_in_2():
-    # White to move: 1. Qxf7+ Kh8 2. Qxf8# (or 1. Qxh7+ etc. depending on exact FEN).
-    # Simple forced M2: 1. Rg1+ Kh8 2. Rg8# is illegal; use classic back-rank / ladder:
-    # Black king h8, pawns g7/h7; White Qh6, Rg1 -> 1. Qxg7# is M1.
-    # For M2: Black king h8, f8 rook, g7/h7 pawns; White Re1, Qe6 -> 1. Qe8 Rxe8 2. Rxe8#
-    fen = "5r1k/6pp/4Q3/8/8/8/8/4R1K1 w - - 0 1"
+    # Famous game from Wilhelm Steinitz's 1887 game against David Sands
+    fen = "r4br1/3b1kpp/1q1P4/1pp1RP1N/p7/6Q1/PPB3PP/2KR4 w - - 0 1"
     state = GameState.new_game_from_fen(fen)
 
     best_move, score, _ = search_root(state, depth=4)
 
-    assert best_move == chess.Move.from_uci("e6e8")
+    assert best_move == chess.Move.from_uci("g3g6")
     assert score > MATE_SCORE - 10
 
 
@@ -104,7 +101,9 @@ def test_mate_in_2_scores_lower_than_mate_in_1():
     m1_state = GameState.new_game_from_fen("6k1/5ppp/8/8/8/8/8/4R1K1 w - - 0 1")
     _, m1_score, _ = search_root(m1_state, depth=4)
 
-    m2_state = GameState.new_game_from_fen("5r1k/6pp/4Q3/8/8/8/8/4R1K1 w - - 0 1")
+    # Paul Morphy's 1858 game against Duke of Brunswick
+    fen = "4kb1r/p2n1ppp/4q3/4p1B1/4P3/1Q6/PPP2PPP/2KR4 w k - 1 16"
+    m2_state = GameState.new_game_from_fen(fen)
     _, m2_score, _ = search_root(m2_state, depth=4)
 
     assert m1_score > m2_score > MATE_SCORE - 10
