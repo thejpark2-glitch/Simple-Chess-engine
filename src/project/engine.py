@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 import chess
-import gamestate as gs
+from . import gamestate as gs
 
 MATE_SCORE = 1_000_000
 INF = 1_000_000
