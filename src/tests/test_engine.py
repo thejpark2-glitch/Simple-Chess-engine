@@ -8,7 +8,6 @@ import pytest
 from src.project.gamestate import GameState
 from src.project.engine import MATE_SCORE, search_root
 
-
 # --- 1. Board & Stack Invariants ---
 
 @pytest.mark.parametrize(
