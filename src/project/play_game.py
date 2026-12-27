@@ -4,6 +4,9 @@ from . import engine, gamestate as gs
 
 
 def _parse_move(board: chess.Board, raw: str) -> chess.Move | None:
+    '''
+    Parse a move from user input in uci format and return a chess.Move object if valid, otherwise None.
+    '''
     text = raw.strip()
     for parser in (board.parse_san, chess.Move.from_uci):
         try:
@@ -20,6 +23,9 @@ def play(
     depth: int = 4,
     fen: str = chess.STARTING_FEN,
 ) -> None:
+    '''
+    Play a game against the chess engine in the terminal. The colour, depth of engine search and fen can be specified.
+    '''
     state = gs.GameState.new_game_from_fen(fen)
     board = state.board
 
@@ -27,6 +33,7 @@ def play(
         print("\n" + str(board))
         print(f"Turn: {'White' if board.turn == chess.WHITE else 'Black'} | FEN: {board.fen()}")
 
+        # human turn
         if board.turn == human_color:
             while True:
                 raw = input("Your move (UCI like e2e4 or SAN like Nf3, 'q' to quit): ").strip()
@@ -38,6 +45,7 @@ def play(
                     break
                 print("Illegal or unrecognized move.")
         else:
+            # engine turn
             move, score, stats = engine.search_root(state, depth=depth)
             if move is None:
                 break
@@ -49,6 +57,7 @@ def play(
             )
 
     print("\n" + str(board))
+    # claims an outcome, if a draw can be claimed, it does so, otherwise a win for either side.
     print("Game over:", board.result(claim_draw=True), board.outcome(claim_draw=True))
 
 
