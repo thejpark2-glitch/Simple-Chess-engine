@@ -136,3 +136,86 @@ def quiescence(
             alpha = score
 
     return alpha
+
+def alphabeta(
+    state: gs.GameState,
+    depth: int,
+    alpha: int,
+    beta: int,
+    stats: SearchStats,
+    ply: int = 0,
+) -> int:
+    '''
+    alpha-beta search returning the evaluation for the side to move.
+    '''
+    board = state.board
+    stats.nodes += 1
+
+    # Draw / repetition checks before expanding children.
+    if ply > 0 and (
+        board.is_repetition(2)
+        or board.is_insufficient_material()
+        or board.can_claim_fifty_moves()
+    ):
+        return 0
+
+    legal_moves = list(board.legal_moves)
+    if not legal_moves:
+        return -MATE_SCORE + ply if board.is_check() else 0
+
+    if depth <= 0:
+        return quiescence(state, alpha, beta, stats, ply=ply)
+
+    ordered = order_moves(board, legal_moves)
+
+    for move in ordered:
+        board.push(move)
+        try:
+            score = -alphabeta(state, depth - 1, -beta, -alpha, stats, ply + 1)
+        finally:
+            board.pop()
+
+        if score >= beta:
+            stats.cutoffs += 1
+            return beta
+        if score > alpha:
+            alpha = score
+
+    return alpha
+
+
+def search_root(
+    state: gs.GameState,
+    depth: int,
+) -> tuple[chess.Move | None, int, SearchStats]:
+    '''
+    Root search keeps track of the best move and score, or returns an outcome if the game is over. Breaks ties by ply depth, preferring moves that lead to mate in fewer moves.
+    '''
+    board = state.board
+    stats = SearchStats()
+
+    legal_moves = order_moves(board, list(board.legal_moves))
+    if not legal_moves:
+        mate_or_draw = -MATE_SCORE if board.is_check() else 0
+        return None, mate_or_draw, stats
+
+    best_move = legal_moves[0]
+    best_score = -INF
+    alpha = -INF
+    beta = INF
+
+    # Searches through the moves and finds the best eval with alpha-beta, keeping track of the best move and score.
+    for move in legal_moves:
+        board.push(move)
+        try:
+            score = -alphabeta(state, depth - 1, -beta, -alpha, stats, ply=1)
+        finally:
+            board.pop()
+
+        if score > best_score:
+            best_score = score
+            best_move = move
+        if score > alpha:
+            alpha = score
+
+    return best_move, best_score, stats
